@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, rm, mkdir, writeFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { validateCatalog, webpDimensions, webpMetadata, parseCsvLine, bomHeader } from '../scripts/lib/validate-catalog.ts';
+import { validateCatalog, webpDimensions, webpMetadata, bomHeader } from '../scripts/lib/validate-catalog.ts';
 
 function makeVp8(w: number, h: number): Buffer {
   const b = Buffer.alloc(34);
@@ -93,11 +93,6 @@ test('webpDimensions returns undefined for invalid buffers', () => {
   assert.equal(webpDimensions(badSig), undefined);
   const badVp8l = makeVp8l(100, 100); badVp8l[20] = 0x00;
   assert.equal(webpDimensions(badVp8l), undefined);
-});
-
-test('parseCsvLine splits CSV lines handling quotes and escaped quotes', () => {
-  assert.deepEqual(parseCsvLine('a,b,c'), ['a', 'b', 'c']);
-  assert.deepEqual(parseCsvLine('r1,1,"item, with comma","has ""quote"""'), ['r1', '1', 'item, with comma', 'has "quote"']);
 });
 
 test('validateCatalog succeeds on a valid project', () => withCatalog(async root => {
@@ -250,6 +245,35 @@ test('validateCatalog validates bom.csv header, columns, and required fields', (
   await writeFile(join(dir, 'bom.csv'), `${bomHeader}\nr1,1,hu,en,export/latch.stl,note\n`);
   res = await validateCatalog(root);
   assert.equal(res.errors.length, 0);
+}));
+
+test('validateCatalog parses quoted commas, doubled quotes, and blank lines in bom.csv', () => withCatalog(async root => {
+  const dir = await setupProject(root);
+  await writeFile(
+    join(dir, 'bom.csv'),
+    `${bomHeader}\n\nr1,1,hu,"gear, hand-operated",https://example.com/part,"has ""quote"""\n\n`,
+  );
+  const res = await validateCatalog(root);
+  assert.equal(res.errors.length, 0);
+}));
+
+test('validateCatalog rejects unterminated CSV quotes with a sanitized location', () => withCatalog(async root => {
+  const dir = await setupProject(root);
+  await writeFile(join(dir, 'bom.csv'), `${bomHeader}\nr1,1,hu,"unfinished,en,https://example.com/part,note\n`);
+  const res = await validateCatalog(root);
+  assert.ok(res.errors.some(e => e.includes('bom.csv: invalid CSV near line 2')));
+  assert.ok(!res.errors.some(e => e.includes('unfinished')));
+}));
+
+test('validateCatalog treats a quoted newline as one row and rejects the single-line field', () => withCatalog(async root => {
+  const dir = await setupProject(root);
+  await writeFile(
+    join(dir, 'bom.csv'),
+    `${bomHeader}\nr1,1,hu,"first line\nsecond line",https://example.com/part,note\nr2,1,hu,en,https://example.com/part,note\n`,
+  );
+  const res = await validateCatalog(root);
+  assert.ok(res.errors.some(e => e.includes('bom.csv row 2: fields must not contain line breaks')));
+  assert.ok(!res.errors.some(e => e.includes('bom.csv row 3:')));
 }));
 
 test('validateCatalog checks bom.csv source paths', () => withCatalog(async root => {
