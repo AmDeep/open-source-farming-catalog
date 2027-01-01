@@ -8,7 +8,7 @@ The project and build-report contracts, in Zod 4. Project schema version 2 (`sch
 ## Consumers
 
 - Here: `scripts/hash.mjs` (`fileRoles`), `scripts/lib/validate-catalog.ts` (`projectSchema`, `maxFileBytes`, `Project`, `Photo`, `buildSchema`, `buildFilePattern`), and `tests/` through it.
-- The private platform Remeny-Farm/opensource.remeny.farm mounts this repo as its `content/` submodule and re-exports `project.ts` unchanged (`src/lib/projects.ts`: `export * from '../../content/schema/project.ts'`). It uses `stages`, `validateProjects`, `schemaVersion`, `projectJsonSchema` (served as `/api/v1/project.schema.json`), and in its tests `projectSchema`, `topics`, `requirements` and `linkKinds`. Its build is an Astro server bundle for Cloudflare Workers, and it resolves `zod` from its own dependencies.
+- The private platform Remeny-Farm/opensource.remeny.farm mounts this repo as its `content/` submodule and re-exports `project.ts` unchanged (`src/lib/projects.ts`: `export * from '../../content/schema/project.ts'`). It uses `stages`, `validateProjects`, `schemaVersion`, `projectJsonSchema` (served as `/api/v1/project.schema.json`), and in its tests `projectSchema`, `stages`, `categories`, `topics`, `requirements` and `linkKinds`. Its build is an Astro server bundle for Cloudflare Workers, and it resolves `zod` from its own dependencies.
 
 A green `validate` check here does not prove the platform still builds: a break shows up only on the platform's content bump PR.
 
@@ -24,6 +24,6 @@ From `project.ts`: `schemaVersion`, `stages`, `categories`, `topics`, `requireme
 
 ## Changing the contract
 
-- A new `topics`, `requirements` or `linkKinds` value needs HU and EN labels in the platform; its foundation test fails on the bump PR otherwise. The same test lists the project ids, so a new project also needs a platform change.
+- A new `categories`, `topics`, `requirements` or `linkKinds` value needs HU and EN labels in the platform; its foundation test fails on the bump PR otherwise. The same test lists the project ids, so a new project also needs a platform change.
 - Removing or renaming a key or an export, adding a required key, or narrowing an enum breaks the platform and API clients: open the platform PR first. Whether such a change bumps `schemaVersion` is the owner's call.
 - Run `npm test && npm run validate`, then update [SUBMITTING.md](../SUBMITTING.md#contract) to match.
