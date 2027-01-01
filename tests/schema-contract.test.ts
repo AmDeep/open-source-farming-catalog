@@ -64,3 +64,36 @@ test('the JSON Schema carries the two cross-field rules of the contract', () => 
   assert.deepEqual(schema.anyOf, [{ required: ['files'] }, { required: ['links'] }]);
   assert.deepEqual(schema.properties.derivedFrom.items.anyOf, [{ required: ['id'] }, { required: ['url'] }]);
 });
+
+test('the JSON Schema carries the HTTPS rule for every URL field', () => {
+  type UrlSchema = { pattern?: string; format?: string };
+  type UrlArraySchema = { items: { properties: { url?: UrlSchema } } };
+  const schema = project.projectJsonSchema as unknown as {
+    properties: {
+      maintainers: UrlArraySchema;
+      contributors?: UrlArraySchema;
+      links?: UrlArraySchema;
+      derivedFrom?: UrlArraySchema;
+    };
+  };
+  const urlSchemas = [
+    schema.properties.maintainers.items.properties.url,
+    schema.properties.contributors?.items.properties.url,
+    schema.properties.links?.items.properties.url,
+    schema.properties.derivedFrom?.items.properties.url,
+  ];
+
+  assert.equal(urlSchemas.length, 4);
+  for (const urlSchema of urlSchemas) {
+    assert.ok(urlSchema?.pattern, 'each URL field must carry a pattern');
+    const pattern = new RegExp(urlSchema.pattern);
+    for (const value of ['https://example.com', 'HTTPS://example.com', 'HtTpS://example.com']) {
+      assert.equal(new URL(value).protocol, 'https:');
+      assert.ok(project.httpsUrl.safeParse(value).success);
+      assert.ok(pattern.test(value), `the schema pattern must accept ${value}`);
+    }
+    for (const value of ['', 'http://example.com', 'https://']) {
+      assert.equal(pattern.test(value), false, `the schema pattern must reject ${JSON.stringify(value)}`);
+    }
+  }
+});

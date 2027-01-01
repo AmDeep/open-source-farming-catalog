@@ -20,7 +20,8 @@ export const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const localized = z.object({ hu: z.string().min(1), en: z.string().min(1) }).strict();
 // Relative to projects/<id>/; no leading slash, no parent traversal.
 export const relativePath = z.string().regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[a-zA-Z0-9_.\/-]+$/);
-export const httpsUrl = z.url({ protocol: /^https$/ });
+// JSON Schema validators may ignore `format`, so preserve the HTTPS scheme and non-empty check explicitly.
+export const httpsUrl = z.url({ protocol: /^https$/ }).meta({ pattern: '^[hH][tT][tT][pP][sS]://.+$' });
 export const photoSchema = z.object({
   src: relativePath,
   width: z.number().int().positive(),
